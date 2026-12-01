@@ -18,6 +18,8 @@ const store = {
   },
 };
 
+const DEFAULT_SERVER = 'https://ponkotsu-server.onrender.com';
+
 function serverHttpUrl(): string {
   const saved = store.get('serverUrl');
   if (saved) return saved;
@@ -27,7 +29,7 @@ function serverHttpUrl(): string {
     // 開発時（vite）はサーバが別ポート
     return location.port === '5173' ? `${location.protocol}//${location.hostname}:8787` : location.origin;
   }
-  return 'http://localhost:8787';
+  return DEFAULT_SERVER;
 }
 
 // ---------- 状態 ----------
