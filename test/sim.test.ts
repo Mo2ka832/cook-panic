@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Game } from '../server/game.ts';
 import { MAP_H, MAP_W, SPOTS, STATIONS, isWall, moveWithCollision } from '../shared/map.ts';
+import { METEOR_TIMES, WORK_TIME } from '../shared/constants.ts';
 import type { FxMsg } from '../shared/protocol.ts';
 
 let passed = 0;
@@ -115,7 +116,7 @@ test('充電→差し込みで電力低下が直り、放置すると過充電�
   g.hand(0);
   g.setPos(0, ...near(c.tx, c.ty));
   g.hand(0);
-  run(g, 5.2 + 8.2);
+  run(g, WORK_TIME.charge + WORK_TIME.overcharge + 0.4);
   assert.ok(fx.some((m) => m.kind === 'overcharge'));
 });
 
@@ -150,7 +151,7 @@ test('エンジン停止は部品2つと2人同時のレバーで直る', () => 
 
 test('放置するとダウンして船体が減り、隕石で瓦礫が出る', () => {
   const { g, fx } = newGame(2);
-  run(g, 60);
+  run(g, METEOR_TIMES[0] + 1);
   const s = g.snapshot();
   assert.ok(s.downs > 0, 'downs');
   assert.ok(s.hull < 100);

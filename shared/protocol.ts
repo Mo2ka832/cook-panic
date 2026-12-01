@@ -83,6 +83,6 @@ export type ServerMsg =
 export const STAMPS = ['来て！', '任せた！', '無理！', 'ナイス！'];
 
 export const SPAWN_POINTS: [number, number][] = [
-  [5.5, 15.5],
-  [28.5, 15.5],
+  [5.5, 12.5],
+  [17.5, 12.5],
 ];

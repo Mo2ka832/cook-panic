@@ -264,14 +264,19 @@ export function render(g: CanvasRenderingContext2D, W: number, H: number, dpr: n
     if (state && st.kind === 'charger' && item) {
       if (item.k === 'cell_empty') {
         const p = Math.min(1, state.p + (live ? ageDt / WORK_TIME.charge : 0));
-        bar(g, x, y - T * 0.2, T, T * 0.14, p, '#5dff8a');
+        const rest = Math.max(0, Math.ceil(WORK_TIME.charge * (1 - p)));
+        label(g, `充電中 ${rest}秒`, x + T / 2, y + T * 1.45, T * 0.26, '#5dff8a', true);
+        bar(g, x - T * 0.2, y + T * 1.65, T * 1.4, T * 0.16, p, '#5dff8a');
       } else if (item.k === 'cell_full') {
-        const over = state.over + ageDt;
-        if (over > WORK_TIME.overcharge * 0.4 && Math.sin(t * 14) > 0) {
-          label(g, '過充電注意！', x + T / 2, y - T * 0.3, T * 0.28, '#ff5a5a');
-        } else {
-          label(g, '充電完了', x + T / 2, y - T * 0.3, T * 0.26, '#5dff8a');
-        }
+        // 充電完了後は、過充電までの残り時間を減っていくバーと秒数で見せる
+        const rest = Math.max(0, WORK_TIME.overcharge - (state.over + ageDt));
+        const ratio = rest / WORK_TIME.overcharge;
+        const col = ratio > 0.5 ? '#5dff8a' : ratio > 0.25 ? '#ffb347' : '#ff5a5a';
+        const blink = ratio <= 0.25 && Math.sin(t * 14) > 0;
+        label(g, `完了！取り出して あと${Math.ceil(rest)}秒`, x + T / 2, y + T * 1.45, T * 0.26, blink ? '#fff' : col, true);
+        bar(g, x - T * 0.2, y + T * 1.65, T * 1.4, T * 0.16, ratio, col);
+      } else if (item.k === 'cell_dead') {
+        label(g, '壊れた…棚に捨てよう', x + T / 2, y + T * 1.45, T * 0.24, '#ff5a5a', true);
       }
     }
   }
@@ -297,6 +302,13 @@ export function render(g: CanvasRenderingContext2D, W: number, H: number, dpr: n
     g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio); g.stroke();
     label(g, FAULT_INFO[f.type].icon, x, y + T * 0.02, T * 0.5, '#fff');
     if (f.p > 0 && f.type !== 'engine') bar(g, x - T * 0.5, y + r + T * 0.08, T, T * 0.13, f.p, '#7ee081');
+    if (f.type !== 'engine') {
+      // 必要な部品の吹き出し
+      const bx = x + r + T * 0.3, byy = y - r * 0.6;
+      g.fillStyle = '#ffffffdd';
+      g.beginPath(); g.arc(bx, byy, T * 0.3, 0, Math.PI * 2); g.fill();
+      drawItem(g, NEED[f.type], bx, byy, T * 0.42);
+    }
     if (f.type === 'engine') {
       // 必要な部品の表示
       const by = y - r - T * 0.45;
@@ -455,7 +467,7 @@ export function render(g: CanvasRenderingContext2D, W: number, H: number, dpr: n
 
   // 上中央：故障リスト（残り時間が少ない順）
   const list = [...s.faults].sort((a, b) => a.left - b.left).slice(0, 5);
-  const cw = 88 * u, ch = 44 * u, gap = 6 * u;
+  const cw = 104 * u, ch = 44 * u, gap = 6 * u;
   const availL = pad + 138 * u, availR = mx - 10 * u;
   const n = Math.max(1, Math.min(list.length, Math.floor((availR - availL + gap) / (cw + gap))));
   let cx0 = (availL + availR) / 2 - (n * cw + (n - 1) * gap) / 2;
@@ -468,9 +480,26 @@ export function render(g: CanvasRenderingContext2D, W: number, H: number, dpr: n
     g.fill();
     label(g, FAULT_INFO[f.type].icon, cx0 + 15 * u, pad + 17 * u, 17 * u, '#fff');
     const [fx, fy] = faultPos(f);
-    label(g, f.type === 'engine' ? '機関室' : locationName(Math.floor(fx), Math.floor(fy)), cx0 + 56 * u, pad + 17 * u, 12 * u, '#cfd6f5');
+    label(g, f.type === 'engine' ? '機関室' : locationName(Math.floor(fx), Math.floor(fy)), cx0 + 52 * u, pad + 17 * u, 12 * u, '#cfd6f5');
+    const need = f.type === 'engine' ? (f.needPanel ? 'panel' : f.needCell ? 'cell_full' : null) : NEED[f.type];
+    if (need) drawItem(g, need, cx0 + cw - 15 * u, pad + 16 * u, 20 * u);
+    else label(g, 'レバー', cx0 + cw - 18 * u, pad + 17 * u, 10 * u, '#ffd36e');
     bar(g, cx0 + 6 * u, pad + 32 * u, cw - 12 * u, 6 * u, ratio, col);
     cx0 += cw + gap;
+  }
+
+  // 画面下中央：いま何をすればいいかのヒント
+  if (live) {
+    const hint = hintFor(myHeld, s.faults);
+    if (hint) {
+      g.font = `bold ${13 * u}px system-ui, sans-serif`;
+      const w = g.measureText(hint).width + 24 * u;
+      const hy = H - 22 * u;
+      g.fillStyle = '#000b';
+      roundRect(g, W / 2 - w / 2, hy - 13 * u, w, 26 * u, 13 * u);
+      g.fill();
+      label(g, hint, W / 2, hy, 13 * u, '#ffe9a8');
+    }
   }
 
   // 中央のバナー
@@ -498,6 +527,23 @@ export function render(g: CanvasRenderingContext2D, W: number, H: number, dpr: n
     g.globalAlpha = 1;
     by += 34 * u;
   }
+}
+
+const NEED: Record<'wire' | 'crack' | 'power', ItemKind> = { wire: 'wire', crack: 'panel', power: 'cell_full' };
+
+function hintFor(held: ItemKind | undefined, faults: FaultSnap[]): string {
+  const engine = faults.find((f) => f.type === 'engine');
+  switch (held) {
+    case 'wire': return '⚡の場所で［工具］を長押し';
+    case 'metal': return '溶接台に置いて［工具］長押し → 補強パネル';
+    case 'panel': return engine?.needPanel ? '💥の場所で［工具］長押し／⚙️エンジンに［手］で入れる' : '💥の場所で［工具］を長押し';
+    case 'cell_empty': return '充電器に［手］で置く（5秒で充電）';
+    case 'cell_full': return engine?.needCell ? '🔋の場所かエンジンに［手］で差し込む' : '🔋の場所で［手］で差し込む';
+    case 'cell_dead': return '壊れたセル：棚に［手］で戻すと捨てられる';
+  }
+  if (engine && !engine.needPanel && !engine.needCell) return '⚙️ 2人で別々のレバーに立ち、同時に［工具］長押し！';
+  if (faults.length) return '棚で部品を取ろう：⚡配線／💥金属板→溶接／🔋空セル→充電';
+  return '';
 }
 
 function label(

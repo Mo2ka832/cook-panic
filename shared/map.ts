@@ -1,22 +1,23 @@
 // 船内マップ。座標の単位は「タイル」。タイル (tx,ty) の中心は (tx+0.5, ty+0.5)。
 
-export const MAP_W = 34;
-export const MAP_H = 21;
+export const MAP_W = 23;
+export const MAP_H = 17;
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
+// 移動距離を短くするため、部屋を小さく・通路を短くしている
 export const ROOMS: { name: string; rect: Rect }[] = [
-  { name: 'ブリッジ', rect: { x: 1, y: 1, w: 12, h: 8 } },
-  { name: '機関室', rect: { x: 21, y: 1, w: 12, h: 8 } },
-  { name: '倉庫', rect: { x: 1, y: 12, w: 12, h: 8 } },
-  { name: '工作室', rect: { x: 21, y: 12, w: 12, h: 8 } },
+  { name: 'ブリッジ', rect: { x: 1, y: 1, w: 9, h: 6 } },
+  { name: '機関室', rect: { x: 13, y: 1, w: 9, h: 6 } },
+  { name: '倉庫', rect: { x: 1, y: 10, w: 9, h: 6 } },
+  { name: '工作室', rect: { x: 13, y: 10, w: 9, h: 6 } },
 ];
 
 export const CORRIDORS: { name: string; rect: Rect; debris: Rect }[] = [
-  { name: '上通路', rect: { x: 13, y: 4, w: 8, h: 2 }, debris: { x: 16, y: 4, w: 2, h: 2 } },
-  { name: '下通路', rect: { x: 13, y: 15, w: 8, h: 2 }, debris: { x: 16, y: 15, w: 2, h: 2 } },
-  { name: '左通路', rect: { x: 6, y: 9, w: 2, h: 3 }, debris: { x: 6, y: 10, w: 2, h: 1 } },
-  { name: '右通路', rect: { x: 26, y: 9, w: 2, h: 3 }, debris: { x: 26, y: 10, w: 2, h: 1 } },
+  { name: '上通路', rect: { x: 10, y: 3, w: 3, h: 2 }, debris: { x: 11, y: 3, w: 1, h: 2 } },
+  { name: '下通路', rect: { x: 10, y: 12, w: 3, h: 2 }, debris: { x: 11, y: 12, w: 1, h: 2 } },
+  { name: '左通路', rect: { x: 4, y: 7, w: 2, h: 3 }, debris: { x: 4, y: 8, w: 2, h: 1 } },
+  { name: '右通路', rect: { x: 16, y: 7, w: 2, h: 3 }, debris: { x: 16, y: 8, w: 2, h: 1 } },
 ];
 
 export type StationKind =
@@ -27,23 +28,23 @@ export interface StationDef { id: number; kind: StationKind; tx: number; ty: num
 
 const stationList: Omit<StationDef, 'id'>[] = [
   // 倉庫
-  { kind: 'shelf_metal', tx: 2, ty: 19 },
-  { kind: 'shelf_wire', tx: 5, ty: 19 },
-  { kind: 'shelf_cell', tx: 8, ty: 19 },
-  { kind: 'table', tx: 12, ty: 19 },
+  { kind: 'shelf_metal', tx: 2, ty: 15 },
+  { kind: 'shelf_wire', tx: 4, ty: 15 },
+  { kind: 'shelf_cell', tx: 6, ty: 15 },
+  { kind: 'table', tx: 9, ty: 15 },
   // 工作室
-  { kind: 'welder', tx: 31, ty: 19 },
-  { kind: 'charger', tx: 27, ty: 19 },
-  { kind: 'table', tx: 32, ty: 13 },
-  { kind: 'table', tx: 21, ty: 19 },
+  { kind: 'charger', tx: 16, ty: 15 },
+  { kind: 'welder', tx: 19, ty: 15 },
+  { kind: 'table', tx: 13, ty: 15 },
+  { kind: 'table', tx: 21, ty: 11 },
   // 機関室
-  { kind: 'engine', tx: 32, ty: 4 },
-  { kind: 'lever', tx: 24, ty: 1 },
-  { kind: 'lever', tx: 24, ty: 8 },
-  { kind: 'table', tx: 21, ty: 1 },
-  // ブリッジ
-  { kind: 'table', tx: 1, ty: 8 },
-  { kind: 'table', tx: 12, ty: 1 },
+  { kind: 'engine', tx: 21, ty: 3 },
+  { kind: 'lever', tx: 15, ty: 1 },
+  { kind: 'lever', tx: 15, ty: 6 },
+  { kind: 'table', tx: 21, ty: 6 },
+  // ブリッジ（故障が多いので配線棚を置く）
+  { kind: 'shelf_wire', tx: 1, ty: 1 },
+  { kind: 'table', tx: 1, ty: 6 },
 ];
 
 export const STATIONS: StationDef[] = stationList.map((s, i) => ({ ...s, id: i }));
@@ -55,18 +56,17 @@ export interface SpotDef { id: number; type: Exclude<FaultType, 'engine'>; tx: n
 
 const spotList: Omit<SpotDef, 'id'>[] = [
   // ブリッジ
-  { type: 'wire', tx: 5, ty: 0 }, { type: 'crack', tx: 9, ty: 0 }, { type: 'power', tx: 0, ty: 3 },
-  { type: 'crack', tx: 13, ty: 2 }, { type: 'wire', tx: 3, ty: 9 }, { type: 'power', tx: 10, ty: 9 },
+  { type: 'wire', tx: 4, ty: 0 }, { type: 'crack', tx: 7, ty: 0 }, { type: 'power', tx: 0, ty: 3 },
+  { type: 'wire', tx: 2, ty: 7 }, { type: 'power', tx: 8, ty: 7 },
   // 機関室
-  { type: 'crack', tx: 28, ty: 0 }, { type: 'wire', tx: 33, ty: 7 }, { type: 'power', tx: 20, ty: 7 },
-  { type: 'crack', tx: 30, ty: 9 },
+  { type: 'crack', tx: 18, ty: 0 }, { type: 'wire', tx: 22, ty: 5 }, { type: 'power', tx: 12, ty: 6 },
+  { type: 'crack', tx: 20, ty: 7 },
   // 倉庫
-  { type: 'crack', tx: 0, ty: 16 }, { type: 'wire', tx: 0, ty: 13 }, { type: 'power', tx: 13, ty: 13 },
+  { type: 'crack', tx: 0, ty: 13 }, { type: 'wire', tx: 0, ty: 11 }, { type: 'power', tx: 10, ty: 10 },
   // 工作室
-  { type: 'crack', tx: 33, ty: 17 }, { type: 'power', tx: 24, ty: 20 }, { type: 'wire', tx: 20, ty: 13 },
+  { type: 'crack', tx: 22, ty: 13 }, { type: 'power', tx: 18, ty: 16 }, { type: 'wire', tx: 12, ty: 10 },
   // 通路
-  { type: 'crack', tx: 15, ty: 3 }, { type: 'crack', tx: 18, ty: 6 }, { type: 'wire', tx: 17, ty: 14 },
-  { type: 'crack', tx: 14, ty: 17 },
+  { type: 'crack', tx: 11, ty: 2 }, { type: 'wire', tx: 11, ty: 14 }, { type: 'crack', tx: 3, ty: 8 },
 ];
 
 export const SPOTS: SpotDef[] = spotList.map((s, i) => ({ ...s, id: i }));

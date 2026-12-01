@@ -3,7 +3,7 @@
 // 故障・部品・設備・タイマー・スコアはすべてここで管理する。
 
 import {
-  COUNTDOWN_SECONDS, DEBRIS_SECONDS, DOWN_HULL_DAMAGE, DOWN_PENALTY, FAULT_INFO, ItemKind,
+  COUNTDOWN_SECONDS, DEBRIS_SECONDS, ENGINE_INTERVAL, FIRST_ENGINE_AT, SPAWN_INTERVAL, DOWN_HULL_DAMAGE, DOWN_PENALTY, FAULT_INFO, ItemKind,
   MAX_ACTIVE_FAULTS, MAX_PLAYERS, METEOR_TIMES, METEOR_WARNING, REACH, SPEED_BONUS_RATIO,
   STAGE_SECONDS, STAR_THRESHOLDS, STREAK_BONUS, STREAK_EVERY, WORK_TIME,
 } from '../shared/constants.ts';
@@ -123,7 +123,7 @@ export class Game {
     this.stars = 0;
     this.stats = this.players.map(() => ({ fixes: 0, carries: 0, works: 0 }));
     this.nextSpawn = 1.5;
-    this.nextEngine = 40;
+    this.nextEngine = FIRST_ENGINE_AT;
     this.players.forEach((p, i) => {
       if (!p) return;
       [p.x, p.y] = SPAWN_POINTS[i];
@@ -196,18 +196,20 @@ export class Game {
   private updateSpawns() {
     if (this.elapsed >= this.nextSpawn) {
       const active = [...this.faults.values()].filter((f) => f.type !== 'engine').length;
-      if (active < MAX_ACTIVE_FAULTS) {
+      const cap = MAX_ACTIVE_FAULTS + (this.elapsed > STAGE_SECONDS / 2 ? 1 : 0);
+      if (active < cap) {
         const r = this.rng();
         const type: FaultType = r < 0.38 ? 'wire' : r < 0.74 ? 'crack' : 'power';
         this.spawnFault(type);
       }
       const ramp = Math.min(1, this.elapsed / STAGE_SECONDS);
-      this.nextSpawn = this.elapsed + 13 - 5 * ramp + (this.rng() * 4 - 2);
+      const [a, b] = SPAWN_INTERVAL;
+      this.nextSpawn = this.elapsed + a + (b - a) * ramp + (this.rng() * 4 - 2);
     }
     if (this.elapsed >= this.nextEngine) {
       const hasEngine = [...this.faults.values()].some((f) => f.type === 'engine');
       if (!hasEngine) this.spawnFault('engine');
-      this.nextEngine = this.elapsed + 55;
+      this.nextEngine = this.elapsed + ENGINE_INTERVAL;
     }
   }
 
