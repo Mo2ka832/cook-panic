@@ -1,0 +1,67 @@
+name: Android APK
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build web
+        run: npm run build:client
+        env:
+          # GitHub の Settings → Secrets and variables → Actions → Variables に SERVER_URL を登録すると、
+          # アプリの初期サーバーURLとして組み込まれる（アプリ内の設定画面からも変更可能）
+          VITE_SERVER_URL: ${{ vars.SERVER_URL }}
+
+      - name: Create Android project
+        run: |
+          npx cap add android
+          # 横画面固定・振動の許可
+          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          cat android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          # 毎回同じ鍵で署名して、上書きインストールできるようにする
+          mkdir -p ~/.android
+          cp android-keystore/shared-debug.keystore ~/.android/debug.keystore
+          cd android
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../ponkotsu.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ponkotsu-apk
+          path: ponkotsu.apk
+
+      - name: Publish to release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest ponkotsu.apk --title "最新版 APK" --notes "ブランチ ${GITHUB_REF_NAME} / ${GITHUB_SHA::7} からビルド" --prerelease --target "$GITHUB_SHA"
